@@ -1,0 +1,9 @@
+{
+  "name": "garageport-firmware",
+  "private": true,
+  "scripts": {
+    "firmware:build": "pio run",
+    "firmware:upload": "pio run -t upload",
+    "firmware:monitor": "pio device monitor"
+  }
+}

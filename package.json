@@ -1,0 +1,14 @@
+{
+  "name": "garageport",
+  "private": true,
+  "description": "Tesla Grok voice control for a Lindab garage opener via ESP32",
+  "scripts": {
+    "cloud:dev": "npm --prefix cloud run dev",
+    "cloud:deploy": "npm --prefix cloud run deploy",
+    "cloud:typecheck": "npm --prefix cloud run typecheck",
+    "cloud:test": "npm --prefix cloud test",
+    "firmware:build": "npm run firmware:build --prefix firmware",
+    "firmware:upload": "npm run firmware:upload --prefix firmware",
+    "firmware:monitor": "npm run firmware:monitor --prefix firmware"
+  }
+}
