@@ -21,22 +21,26 @@ MCP endpoint: `https://garageport.michael-modvig.workers.dev/mcp`
 2. Install cloud dependencies and start the Worker locally:
 
 ```bash
-npm --prefix cloud install
-npm --prefix cloud run dev
+npm install
+npm run cloud:dev
 ```
 
 3. Build firmware (dry-run is the default):
 
 ```bash
+cd /Users/michaelmodvig/Code/garageport
 pio run -d firmware
 ```
 
-4. Plug in the ESP32 and flash:
+4. Plug in the ESP32 with a data cable, confirm a `/dev/cu.usb*` port exists, then flash:
 
 ```bash
+ls /dev/cu.usb*
 pio run -d firmware -t upload
 pio device monitor -d firmware
 ```
+
+Ignore Bluetooth ports such as `/dev/cu.MichaelsHeadphones`. See [docs/setup.md](docs/setup.md).
 
 5. Follow [docs/setup.md](docs/setup.md) to deploy, add the Grok connector, and only then wire the opener.
 
