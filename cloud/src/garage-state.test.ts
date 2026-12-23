@@ -66,5 +66,9 @@ describe("garage command queue", () => {
     const again = queuePulse(state, 1_300 + PULSE_COOLDOWN_MS - 1, "cmd-2");
     assert.equal(again.ok, false);
     if (!again.ok) assert.equal(again.error, "rate_limited");
+
+    state = takeCommand(state, 1_300 + PULSE_COOLDOWN_MS).state;
+    const afterCooldown = queuePulse(state, 1_300 + PULSE_COOLDOWN_MS, "cmd-3");
+    assert.equal(afterCooldown.ok, true);
   });
 });
