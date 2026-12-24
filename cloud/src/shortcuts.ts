@@ -1,3 +1,4 @@
+import { confirmUrl, humanConfirmationEnabled } from "./confirmation";
 import { bearerToken, timingSafeEqual } from "./crypto";
 import { garageHub } from "./hub";
 import {
@@ -71,6 +72,32 @@ export async function handleShortcutsRequest(
   }
 
   if (url.pathname === "/api/pulse" && request.method === "POST") {
+    if (humanConfirmationEnabled(env.HUMAN_CONFIRMATION)) {
+      const requested = await hub.requestConfirm();
+      if (!requested.ok) {
+        return json(
+          {
+            ok: false,
+            error: requested.error,
+            spoken: spokenQueueError(requested.error),
+          },
+          409,
+        );
+      }
+      const urlToConfirm = confirmUrl(env.MCP_RESOURCE, requested.confirmId);
+      return json(
+        {
+          ok: false,
+          error: "confirmation_required",
+          confirmId: requested.confirmId,
+          confirmUrl: urlToConfirm,
+          spoken:
+            "Human confirmation is required. Open the confirmation link and enter the owner passphrase to pulse the garage.",
+        },
+        202,
+      );
+    }
+
     const queued = await hub.queuePulse();
     if (!queued.ok) {
       return json(

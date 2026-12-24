@@ -105,6 +105,40 @@ export function consentPage(input: {
   );
 }
 
+export function confirmPulsePage(input: {
+  confirmId: string;
+  error?: string;
+}): string {
+  const warning = input.error
+    ? `<p class="warn">${escapeHtml(input.error)}</p>`
+    : "";
+  return layout(
+    "Confirm garage pulse",
+    `<h1>Pulse the garage?</h1>
+     <div class="card">
+       <p>This is the same as pressing the wall button. It may open, stop, or close the door. GaragePort cannot see the door position.</p>
+       ${warning}
+       <form method="post" action="/confirm">
+         <input type="hidden" name="id" value="${escapeHtml(input.confirmId)}" />
+         <label for="passphrase">Owner passphrase</label>
+         <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required />
+         <div class="actions">
+           <button class="allow" type="submit" name="decision" value="confirm">Confirm pulse</button>
+           <button class="deny" type="submit" name="decision" value="cancel" formnovalidate>Cancel</button>
+         </div>
+       </form>
+     </div>`,
+  );
+}
+
+export function confirmResultPage(title: string, message: string): string {
+  return layout(
+    title,
+    `<h1>${escapeHtml(title)}</h1>
+     <div class="card"><p>${escapeHtml(message)}</p></div>`,
+  );
+}
+
 export function accessLoginPage(error?: string): string {
   const warning = error ? `<p class="warn">${escapeHtml(error)}</p>` : "";
   return layout(

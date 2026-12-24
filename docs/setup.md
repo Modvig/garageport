@@ -13,6 +13,7 @@ Fill in:
 - `OWNER_PASSPHRASE` as a second long random string
 - `SHORTCUTS_TOKEN` as a third long random string
 - `DRY_RUN=1` until the live test
+- `HUMAN_CONFIRMATION=0` to pulse immediately, or `1` to require owner confirmation on `/confirm`
 
 Generate tokens with:
 
@@ -103,6 +104,8 @@ Other MCP clients use the same `/mcp` URL and the same owner passphrase consent 
 
 To see or revoke authorized MCP clients, open `https://<worker-host>/access` and enter the owner passphrase. Five failed passphrase attempts lock consent and the access page for 15 minutes.
 
+Set `HUMAN_CONFIRMATION=1` in `.env` and deploy again if a pulse should wait for you. The assistant or Shortcut then returns a `/confirm` link. Open it, enter the owner passphrase, and confirm. The ESP32 cannot fetch the pulse until that succeeds. Leave `HUMAN_CONFIRMATION=0` for immediate pulses, including in-car use.
+
 ## 5. Apple Shortcuts and Siri
 
 Shortcuts call the Worker over HTTPS. Siri runs those shortcuts by name. This does not need a native iOS app.
@@ -140,6 +143,8 @@ Then create **Pulse garage**:
 8. Leave **Allow Running When Locked** off, so a locked phone cannot pulse the opener.
 
 Ask Siri `Garage status` or `Pulse garage`. After a successful pulse, wait 60 seconds before pulsing again.
+
+If `HUMAN_CONFIRMATION=1`, the pulse reply includes `confirmUrl`. Open that link and confirm before the ESP32 can fetch the command.
 
 ## 6. Device flash
 

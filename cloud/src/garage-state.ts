@@ -10,8 +10,15 @@ export type PendingCommand = {
   deliveredAt: number | null;
 };
 
+export type PendingConfirm = {
+  id: string;
+  createdAt: number;
+  expiresAt: number;
+};
+
 export type GarageState = {
   pending: PendingCommand | null;
+  pendingConfirm: PendingConfirm | null;
   lastPollAt: number | null;
   lastAckAt: number | null;
   lastPulseAt: number | null;
@@ -30,12 +37,14 @@ export type StatusSnapshot = {
   lastError: string | null;
   lastDryRun: boolean | null;
   pendingCommandId: string | null;
+  pendingConfirmId: string | null;
   doorPosition: "unknown";
 };
 
 export function emptyState(): GarageState {
   return {
     pending: null,
+    pendingConfirm: null,
     lastPollAt: null,
     lastAckAt: null,
     lastPulseAt: null,
@@ -60,6 +69,7 @@ export function snapshot(state: GarageState, now: number): StatusSnapshot {
     lastError: state.lastError,
     lastDryRun: state.lastDryRun,
     pendingCommandId: state.pending?.id ?? null,
+    pendingConfirmId: state.pendingConfirm?.id ?? null,
     doorPosition: "unknown",
   };
 }
@@ -101,6 +111,9 @@ export function queuePulse(
   }
   if (current.pending) {
     return { ok: false, state: current, error: "command_pending" };
+  }
+  if (current.pendingConfirm) {
+    return { ok: false, state: current, error: "confirmation_pending" };
   }
   if (
     current.lastPulseAt !== null &&
@@ -182,4 +195,116 @@ export function acknowledge(
     lastDryRun: ack.dryRun,
     lastError: ack.ok ? null : ack.error ?? "pulse_failed",
   };
+}
+
+export const CONFIRM_TTL_MS = 120_000;
+
+export function normalizeState(state: GarageState): GarageState {
+  return {
+    ...state,
+    pendingConfirm: state.pendingConfirm ?? null,
+  };
+}
+
+export function expireConfirm(state: GarageState, now: number): GarageState {
+  const current = normalizeState(state);
+  if (!current.pendingConfirm) return current;
+  if (now <= current.pendingConfirm.expiresAt) return current;
+  return {
+    ...current,
+    pendingConfirm: null,
+    lastError: "confirmation_expired",
+  };
+}
+
+export type ConfirmRequestResult =
+  | { ok: true; state: GarageState; confirm: PendingConfirm }
+  | { ok: false; state: GarageState; error: string };
+
+export function requestConfirm(
+  state: GarageState,
+  now: number,
+  confirmId: string,
+): ConfirmRequestResult {
+  const current = expireConfirm(state, now);
+
+  if (!isDeviceOnline(current, now)) {
+    return { ok: false, state: current, error: "device_offline" };
+  }
+  if (current.pending) {
+    return { ok: false, state: current, error: "command_pending" };
+  }
+  if (current.pendingConfirm) {
+    return { ok: true, state: current, confirm: current.pendingConfirm };
+  }
+  if (
+    current.lastPulseAt !== null &&
+    now - current.lastPulseAt < PULSE_COOLDOWN_MS
+  ) {
+    return { ok: false, state: current, error: "rate_limited" };
+  }
+
+  const confirm: PendingConfirm = {
+    id: confirmId,
+    createdAt: now,
+    expiresAt: now + CONFIRM_TTL_MS,
+  };
+
+  return {
+    ok: true,
+    confirm,
+    state: {
+      ...current,
+      pendingConfirm: confirm,
+      lastError: null,
+    },
+  };
+}
+
+export function readConfirm(
+  state: GarageState,
+  now: number,
+  confirmId: string,
+): PendingConfirm | null {
+  const current = expireConfirm(state, now);
+  if (!current.pendingConfirm || current.pendingConfirm.id !== confirmId) {
+    return null;
+  }
+  return current.pendingConfirm;
+}
+
+export function cancelConfirm(
+  state: GarageState,
+  now: number,
+  confirmId: string,
+): GarageState {
+  const current = expireConfirm(state, now);
+  if (!current.pendingConfirm || current.pendingConfirm.id !== confirmId) {
+    return current;
+  }
+  return {
+    ...current,
+    pendingConfirm: null,
+  };
+}
+
+export function confirmAndQueue(
+  state: GarageState,
+  now: number,
+  confirmId: string,
+  commandId: string,
+): QueueResult {
+  const current = expireConfirm(state, now);
+  if (!current.pendingConfirm || current.pendingConfirm.id !== confirmId) {
+    return { ok: false, state: current, error: "confirmation_missing" };
+  }
+
+  return queuePulse(
+    {
+      ...current,
+      pendingConfirm: null,
+    },
+    now,
+    commandId,
+  );
 }

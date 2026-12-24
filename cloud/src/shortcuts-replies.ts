@@ -36,8 +36,14 @@ export function spokenQueueError(error: string): string {
   if (error === "command_pending") {
     return "Pulse was not queued: a command is already pending.";
   }
+  if (error === "confirmation_pending") {
+    return "Pulse was not queued: a confirmation is already waiting.";
+  }
   if (error === "rate_limited") {
     return "Pulse was not queued: wait 60 seconds after a successful pulse.";
+  }
+  if (error === "confirmation_missing") {
+    return "Pulse was not queued: the confirmation link is missing or expired.";
   }
   return `Pulse was not queued: ${error}.`;
 }

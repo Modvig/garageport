@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
+import { confirmUrl, humanConfirmationEnabled } from "./confirmation";
 import { garageHub } from "./hub";
 import { hasScope, MCP_WRITE } from "./scopes";
 
@@ -57,6 +58,15 @@ function createServer(env: Env) {
       if (!hasScope(scopes, MCP_WRITE)) {
         return textResult(
           "Pulse was not queued: this connector was authorized for status only.",
+        );
+      }
+      if (humanConfirmationEnabled(env.HUMAN_CONFIRMATION)) {
+        const requested = await garageHub(env).requestConfirm();
+        if (!requested.ok) {
+          return textResult(`Pulse was not queued: ${requested.error}.`);
+        }
+        return textResult(
+          `Human confirmation is required. Open ${confirmUrl(env.MCP_RESOURCE, requested.confirmId)} and enter the owner passphrase to pulse. The link expires in 2 minutes. The door has not moved.`,
         );
       }
       const result = await garageHub(env).queuePulse();

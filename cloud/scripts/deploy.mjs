@@ -31,7 +31,12 @@ const workerUrl = (process.env.WORKER_URL || dotenv.WORKER_URL || "").replace(
   "",
 );
 
-const args = ["wrangler", "deploy"];
+const humanConfirmation =
+  (process.env.HUMAN_CONFIRMATION || dotenv.HUMAN_CONFIRMATION || "0") === "1"
+    ? "1"
+    : "0";
+
+const args = ["wrangler", "deploy", "--var", `HUMAN_CONFIRMATION:${humanConfirmation}`];
 if (workerUrl) {
   args.push("--var", `MCP_RESOURCE:${workerUrl}/mcp`);
 } else {

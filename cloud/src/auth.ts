@@ -4,12 +4,15 @@ import {
   type AuthRequest,
   type OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
+import { humanConfirmationEnabled } from "./confirmation";
 import { timingSafeEqual } from "./crypto";
 import { handleDeviceRequest } from "./device";
 import { garageHub } from "./hub";
 import {
   accessGrantsPage,
   accessLoginPage,
+  confirmPulsePage,
+  confirmResultPage,
   consentPage,
   errorPage,
   homePage,
@@ -186,6 +189,85 @@ async function loginAccess(request: Request, env: AuthEnv): Promise<Response> {
   return redirect("/access", headers);
 }
 
+async function showConfirm(request: Request, env: AuthEnv): Promise<Response> {
+  if (!humanConfirmationEnabled(env.HUMAN_CONFIRMATION)) {
+    return html(errorPage("Human confirmation is turned off."), 404);
+  }
+  const confirmId = new URL(request.url).searchParams.get("id") ?? "";
+  const confirm = confirmId ? await garageHub(env).readConfirm(confirmId) : null;
+  if (!confirm) {
+    return html(
+      confirmResultPage(
+        "Confirmation expired",
+        "This pulse request is missing or expired. Ask the assistant or Shortcut to pulse again.",
+      ),
+      404,
+    );
+  }
+  return html(confirmPulsePage({ confirmId: confirm.id }));
+}
+
+async function finishConfirm(request: Request, env: AuthEnv): Promise<Response> {
+  if (!humanConfirmationEnabled(env.HUMAN_CONFIRMATION)) {
+    return html(errorPage("Human confirmation is turned off."), 404);
+  }
+
+  const locked = await rejectIfLocked(env);
+  if (locked) return locked;
+
+  const form = await request.formData();
+  const confirmId = String(form.get("id") ?? "");
+  const decision = String(form.get("decision") ?? "");
+  const passphrase = String(form.get("passphrase") ?? "");
+
+  if (decision !== "confirm") {
+    if (confirmId) await garageHub(env).cancelConfirm(confirmId);
+    return html(
+      confirmResultPage("Pulse cancelled", "No pulse was queued."),
+    );
+  }
+
+  if (!(await passphraseMatches(env, passphrase))) {
+    const failed = await rejectBadPassphrase(env, "Owner passphrase did not match.");
+    if (failed.status === 429) return failed;
+    const confirm = confirmId ? await garageHub(env).readConfirm(confirmId) : null;
+    if (!confirm) {
+      return html(
+        confirmResultPage(
+          "Confirmation expired",
+          "This pulse request is missing or expired. Ask the assistant or Shortcut to pulse again.",
+        ),
+        404,
+      );
+    }
+    return html(
+      confirmPulsePage({
+        confirmId: confirm.id,
+        error: "Owner passphrase did not match.",
+      }),
+      401,
+    );
+  }
+
+  await garageHub(env).clearAuthFailures();
+  const queued = await garageHub(env).confirmPulse(confirmId);
+  if (!queued.ok) {
+    return html(
+      confirmResultPage(
+        "Pulse not queued",
+        `The pulse was not queued: ${queued.error}.`,
+      ),
+      409,
+    );
+  }
+  return html(
+    confirmResultPage(
+      "Pulse queued",
+      "The ESP32 still has to fetch the pulse. This does not prove the door moved.",
+    ),
+  );
+}
+
 async function revokeAccess(request: Request, env: AuthEnv): Promise<Response> {
   if (!(await hasOwnerSession(request, env.OWNER_PASSPHRASE))) {
     return html(accessLoginPage("Sign in again to revoke an app."), 401);
@@ -231,6 +313,12 @@ export default {
     }
     if (url.pathname === "/access/revoke" && request.method === "POST") {
       return revokeAccess(request, env);
+    }
+    if (url.pathname === "/confirm" && request.method === "GET") {
+      return showConfirm(request, env);
+    }
+    if (url.pathname === "/confirm" && request.method === "POST") {
+      return finishConfirm(request, env);
     }
     if (url.pathname === "/access/logout" && request.method === "POST") {
       const headers = new Headers();

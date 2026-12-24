@@ -5,7 +5,8 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },
   "vars": {
-    "MCP_RESOURCE": "http://127.0.0.1:8787/mcp"
+    "MCP_RESOURCE": "http://127.0.0.1:8787/mcp",
+    "HUMAN_CONFIRMATION": "0"
   },
   "kv_namespaces": [
     {
