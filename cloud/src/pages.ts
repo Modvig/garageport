@@ -37,7 +37,7 @@ export function homePage(): string {
     "GaragePort",
     `<h1>GaragePort</h1>
      <div class="card">
-       <p>This Worker lets Grok pulse the garage opener. Knowing the URL is not enough: Grok must complete owner authorization first.</p>
+       <p>This Worker lets an authorized MCP client pulse the garage opener. Knowing the URL is not enough: the client must complete owner authorization first.</p>
        <p class="muted">MCP endpoint: <code>/mcp</code></p>
      </div>`,
   );

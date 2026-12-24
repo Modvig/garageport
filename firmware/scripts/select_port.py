@@ -9,6 +9,8 @@ USB_GLOBS = (
     "/dev/cu.wchusbserial*",
     "/dev/cu.SLAB_USBtoUART*",
     "/dev/cu.usb*",
+    "/dev/ttyUSB*",
+    "/dev/ttyACM*",
 )
 
 
@@ -25,7 +27,9 @@ def usb_serial_ports() -> list[str]:
 
 def looks_like_usb_port(port: str) -> bool:
     name = port.rsplit("/", 1)[-1].lower()
-    return name.startswith(("cu.usb", "cu.wchusbserial", "cu.slab_usb"))
+    return name.startswith(
+        ("cu.usb", "cu.wchusbserial", "cu.slab_usb", "ttyusb", "ttyacm", "com")
+    )
 
 
 targets = set(COMMAND_LINE_TARGETS)
@@ -44,8 +48,8 @@ elif ports:
 elif needs_port:
     raise SystemExit(
         "ESP32 USB serial port not found.\n"
-        "Plug the board in with a data cable, then run: ls /dev/cu.usb*\n"
-        "Bluetooth ports such as /dev/cu.MichaelsHeadphones are ignored."
+        "Plug the board in with a data cable, then run: pio device list\n"
+        "Bluetooth serial ports are ignored."
     )
 else:
     print("GaragePort serial port: none yet (ESP32 not plugged in)")

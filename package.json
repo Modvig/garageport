@@ -1,7 +1,7 @@
 {
   "name": "garageport",
   "private": true,
-  "description": "Tesla Grok voice control for a Lindab garage opener via ESP32",
+  "description": "MCP control for a garage opener via ESP32",
   "workspaces": [
     "cloud",
     "firmware"

@@ -47,7 +47,7 @@ function createServer(env: Env) {
     "pulse_garage",
     {
       description:
-        "Queue one impulse for the Lindab garage opener. This is the same as pressing the wall button: it may open, stop, or close the door. Use only when the person in the car explicitly asks to operate the garage. A second pulse is refused for 60 seconds after a successful pulse. Reply that a pulse was sent, not that the door is open.",
+        "Queue one impulse for the garage opener. This is the same as pressing the wall button: it may open, stop, or close the door. Use only when the person explicitly asks to operate the garage. A second pulse is refused for 60 seconds after a successful pulse. Reply that a pulse was sent, not that the door is open.",
     },
     async () => {
       const result = await garageHub(env).queuePulse();

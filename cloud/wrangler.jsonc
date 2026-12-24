@@ -10,7 +10,7 @@
   "kv_namespaces": [
     {
       "binding": "OAUTH_KV",
-      "id": "2d4bca96d6664f18b4acf923ebdab9ea",
+      "id": "<your-kv-namespace-id>",
       "preview_id": "garageport-oauth-local"
     }
   ],

@@ -1,21 +1,12 @@
-# Lindab / Marantec Comfort 50/60 wiring
+# Garage opener wiring
 
-The garage operator is a Lindab unit based on Marantec Comfort 50/60. Control terminals are on connector **XB03**.
+Most residential openers accept a **potential-free normally-open** contact on the wall-button or impulse terminals. Closing that contact for about 400 ms is the same as pressing the wall button.
 
-| Terminal | Function |
-| --- | --- |
-| 1 | GND |
-| 2 | Impulse |
-| 3 | +24 V DC, max 50 mA |
-| 4 | Stop circuit |
-| 70 | GND |
-| 71 | Photocell |
+Confirm the impulse terminals in your opener's manual before wiring. Labels vary by brand.
 
-## Required contact
+## Impulse sequence
 
-The opener expects a **potential-free normally-open** contact between terminals **1 and 2**. Closing that contact for about 400 ms is the same as pressing the wall impulse button.
-
-Impulse sequence:
+On many openers the wall button is a toggle:
 
 1. First pulse: door opens
 2. Second pulse: door stops
@@ -23,13 +14,12 @@ Impulse sequence:
 
 ## Do not
 
-- Put 3.3 V, 5 V, 24 V, or mains onto XB03 from the ESP32 or relay coil supply
-- Use terminal 3 as the trigger
-- Disconnect the existing wires on terminals 1 and 3 until you know what they are
-- Touch terminal 4 unless you are diagnosing a stop-circuit fault
+- Put 3.3 V, 5 V, 24 V, or mains onto the opener control terminals from the ESP32 or relay coil supply
+- Use a power or accessory terminal as the trigger
+- Disconnect existing control wires until you know what they are
 - Wire the relay while the opener is powered
 
-On the photographed unit, terminal 3 already has a brown wire and terminal 1 already has blue plus green/yellow. Leave those wires in place. Add the relay **in parallel** on terminals 1 and 2.
+Leave existing wires in place. Add the relay **in parallel** across the impulse terminals.
 
 ## Relay wiring
 
@@ -42,18 +32,33 @@ ESP32 side:
 
 Opener side, with the opener unplugged:
 
-- Relay COM to terminal 1
-- Relay NO to terminal 2
+- Relay COM to one impulse terminal
+- Relay NO to the other impulse terminal
 - Do not connect relay NC
 
-Use 2-core low-voltage cable. Keep control wiring away from 230 V mains.
+Use 2-core low-voltage cable. Keep control wiring away from mains.
+
+## Example: Lindab / Marantec Comfort 50/60
+
+One common layout uses connector **XB03**:
+
+| Terminal | Function |
+| --- | --- |
+| 1 | GND |
+| 2 | Impulse |
+| 3 | +24 V DC, max 50 mA |
+| 4 | Stop circuit |
+| 70 | GND |
+| 71 | Photocell |
+
+On that unit the contact goes between terminals **1 and 2**. Do not use terminal 3 as the trigger, and leave terminal 4 alone unless you are diagnosing a stop-circuit fault.
 
 ## Bench test order
 
 1. Flash firmware in dry-run and confirm serial logs show a pulse without moving the relay.
 2. Power the ESP32 and relay with the opener still disconnected from the relay. Confirm the relay clicks only during a pulse and stays open at boot.
 3. Unplug the opener from mains.
-4. Connect COM/NO across terminals 1 and 2, leaving existing wires in place.
+4. Connect COM/NO across the impulse terminals, leaving existing wires in place.
 5. Power the opener again.
 6. Enable live relay mode only after dry-run succeeded end to end.
 

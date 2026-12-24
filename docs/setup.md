@@ -8,7 +8,7 @@ cp .env.example .env
 
 Fill in:
 
-- `WIFI_SSID` / `WIFI_PASSWORD` for the 2.4 GHz `IoT` network
+- `WIFI_SSID` / `WIFI_PASSWORD` for a 2.4 GHz Wi-Fi network
 - `DEVICE_TOKEN` as a long random string
 - `OWNER_PASSPHRASE` as a second long random string
 - `DRY_RUN=1` until the live test
@@ -43,14 +43,13 @@ Deploy from the repo root:
 npm run cloud:deploy
 ```
 
-The deploy script sets `MCP_RESOURCE` to `https://garageport.michael-modvig.workers.dev/mcp`. Put `https://garageport.michael-modvig.workers.dev` in `.env` as `WORKER_URL`.
+Copy the `*.workers.dev` URL Wrangler prints into `.env` as `WORKER_URL`, with no trailing slash. Then deploy again so `MCP_RESOURCE` becomes `https://<your-worker-host>/mcp`.
 
 ## 3. Firmware
 
-`pio` is installed at `~/.local/bin/pio`. From the repo root:
+From the repo root, with PlatformIO on your `PATH`:
 
 ```bash
-cd /Users/michaelmodvig/Code/garageport
 pio run -d firmware
 ```
 
@@ -59,20 +58,18 @@ Plug the ESP32 in with a **data** USB cable. Charge-only cables power the board 
 Find the board:
 
 ```bash
-ls /dev/cu.usb*
 pio device list
 ```
 
-The ESP32 shows up as one of:
+The ESP32 usually shows up as one of:
 
-- `/dev/cu.usbserial-*`
-- `/dev/cu.wchusbserial*`
-- `/dev/cu.SLAB_USBtoUART`
-- `/dev/cu.usbmodem*`
+- `/dev/cu.usbserial-*`, `/dev/cu.wchusbserial*`, `/dev/cu.SLAB_USBtoUART`, or `/dev/cu.usbmodem*` on macOS
+- `/dev/ttyUSB*` or `/dev/ttyACM*` on Linux
+- a `COM` port on Windows
 
-Ignore Bluetooth ports such as `/dev/cu.MichaelsHeadphones` and `/dev/cu.Bluetooth-Incoming-Port`. macOS keeps those even when the headphones are disconnected. PlatformIO auto-picks the first serial port it sees, which is why upload tried the headphones.
+Ignore Bluetooth serial ports. PlatformIO can auto-pick the first serial port it sees, including those.
 
-If `ls /dev/cu.usb*` prints `no matches found`, the Mac does not see the ESP32. Try another cable, another USB-C port, and hold **BOOT** while plugging in. Cheap ESP32 boards with a CH340 or CP2102 chip sometimes need that chip's macOS driver before a `cu.usb*` device appears.
+If no USB serial device appears, the computer does not see the ESP32. Try another cable, another USB port, and hold **BOOT** while plugging in. Cheap ESP32 boards with a CH340 or CP2102 chip sometimes need that chip's driver before a serial device appears.
 
 Flash and watch logs:
 
@@ -81,18 +78,24 @@ pio run -d firmware -t upload
 pio device monitor -d firmware
 ```
 
-Exit the monitor with `Ctrl+C`. The ESP32 should join `IoT`, poll `/device/poll`, and log dry-run pulses.
+Exit the monitor with `Ctrl+C`. The ESP32 should join the Wi-Fi network from `.env`, poll `/device/poll`, and log dry-run pulses.
 
-## 4. Grok connector
+## 4. MCP connector
+
+Add `https://<worker-host>/mcp` as a custom MCP connector in your assistant, then complete the owner passphrase consent page.
+
+Grok:
 
 1. Open [grok.com/connectors](https://grok.com/connectors).
 2. Choose **New Connector**, then **Custom**.
 3. Enter `https://<worker-host>/mcp`.
 4. Complete the owner passphrase consent page.
-5. Sign into the same Grok account in the Tesla.
+5. For in-car use, sign into the same Grok account in the Tesla.
 6. Ask Grok to pulse the garage while watching the door.
 
 Connectors need a signed-in Grok account in the car. Tesla lists software 2026.26 or later for connectors.
+
+Other MCP clients use the same `/mcp` URL and the same owner passphrase consent page.
 
 ## 5. Live relay
 
