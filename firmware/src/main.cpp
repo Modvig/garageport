@@ -12,6 +12,13 @@ static const uint32_t WIFI_RETRY_MS = 5000;
 static const uint32_t POLL_INTERVAL_MS = 1000;
 static const uint32_t PULSE_MS = 400;
 static const uint32_t PULSE_COOLDOWN_MS = 60000;
+static const size_t MAX_RESPONSE_BYTES = 2048;
+
+__attribute__((constructor)) static void earlyRelaySafe() {
+  pinMode(RELAY_PIN, OUTPUT);
+  const bool activeLow = RELAY_ACTIVE_LOW == 1;
+  digitalWrite(RELAY_PIN, activeLow ? HIGH : LOW);
+}
 
 static uint32_t lastPollAt = 0;
 static uint32_t lastPulseAt = 0;
@@ -56,7 +63,50 @@ static bool tlsClient(WiFiClientSecure &client) {
   return true;
 }
 
+static bool readLimitedBody(HTTPClient &http, String &response) {
+  const int declared = http.getSize();
+  if (declared > static_cast<int>(MAX_RESPONSE_BYTES)) {
+    Serial.println("HTTP: response too large");
+    return false;
+  }
+
+  NetworkClient &stream = http.getStream();
+  response = "";
+  response.reserve(declared > 0 ? declared : 256);
+  const uint32_t start = millis();
+
+  while (http.connected() || stream.available()) {
+    while (stream.available()) {
+      if (response.length() >= MAX_RESPONSE_BYTES) {
+        Serial.println("HTTP: response too large");
+        return false;
+      }
+      response += static_cast<char>(stream.read());
+      if (declared >= 0 && response.length() >= static_cast<size_t>(declared)) {
+        return true;
+      }
+    }
+    if (declared >= 0 && response.length() >= static_cast<size_t>(declared)) {
+      return true;
+    }
+    if (!http.connected() && !stream.available()) {
+      return true;
+    }
+    if (millis() - start > 8000) {
+      Serial.println("HTTP: response timeout");
+      return false;
+    }
+    delay(1);
+  }
+  return true;
+}
+
 static int requestJson(const char *method, const String &url, const String &body, String &response) {
+  if (strncmp(WORKER_URL, "https://", 8) != 0) {
+    Serial.println("HTTP: WORKER_URL must start with https://");
+    return -1;
+  }
+
   WiFiClientSecure client;
   tlsClient(client);
 
@@ -68,6 +118,7 @@ static int requestJson(const char *method, const String &url, const String &body
   http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("User-Agent", "GaragePort-ESP32");
+  http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   http.setTimeout(8000);
 
   int status = -1;
@@ -76,7 +127,11 @@ static int requestJson(const char *method, const String &url, const String &body
   } else {
     status = http.POST(body);
   }
-  response = http.getString();
+  if (status > 0 && !readLimitedBody(http, response)) {
+    http.end();
+    response = "";
+    return -1;
+  }
   http.end();
   return status;
 }

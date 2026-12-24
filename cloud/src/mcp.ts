@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import { createMcpHandler } from "agents/mcp/server";
+import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { garageHub } from "./hub";
+import { hasScope, MCP_WRITE } from "./scopes";
 
 function textResult(text: string) {
   return { content: [{ type: "text" as const, text }] };
@@ -49,7 +50,15 @@ function createServer(env: Env) {
       description:
         "Queue one impulse for the garage opener. This is the same as pressing the wall button: it may open, stop, or close the door. Use only when the person explicitly asks to operate the garage. A second pulse is refused for 60 seconds after a successful pulse. Reply that a pulse was sent, not that the door is open.",
     },
-    async () => {
+    async (context) => {
+      const scopes =
+        context.http?.authInfo?.scopes ??
+        (getMcpAuthContext()?.props.scope as string[] | undefined);
+      if (!hasScope(scopes, MCP_WRITE)) {
+        return textResult(
+          "Pulse was not queued: this connector was authorized for status only.",
+        );
+      }
       const result = await garageHub(env).queuePulse();
       if (!result.ok) {
         return textResult(`Pulse was not queued: ${result.error}.`);

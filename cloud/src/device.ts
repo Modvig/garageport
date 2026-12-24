@@ -1,4 +1,5 @@
 import { bearerToken, timingSafeEqual } from "./crypto";
+import { parseDeviceAck } from "./device-ack";
 import { garageHub } from "./hub";
 
 function unauthorized(): Response {
@@ -26,21 +27,17 @@ export async function handleDeviceRequest(
   }
 
   if (url.pathname === "/device/ack" && request.method === "POST") {
-    const body = (await request.json()) as {
-      commandId?: string;
-      ok?: boolean;
-      dryRun?: boolean;
-      error?: string;
-    };
-    if (!body.commandId || typeof body.ok !== "boolean") {
+    let parsed: unknown;
+    try {
+      parsed = await request.json();
+    } catch {
       return Response.json({ error: "invalid_ack" }, { status: 400 });
     }
-    const status = await hub.ack({
-      commandId: body.commandId,
-      ok: body.ok,
-      dryRun: Boolean(body.dryRun),
-      error: body.error,
-    });
+    const body = parseDeviceAck(parsed);
+    if (!body) {
+      return Response.json({ error: "invalid_ack" }, { status: 400 });
+    }
+    const status = await hub.ack(body);
     return Response.json(status);
   }
 

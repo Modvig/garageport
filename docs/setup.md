@@ -45,7 +45,7 @@ Deploy from the repo root:
 npm run cloud:deploy
 ```
 
-Copy the `*.workers.dev` URL Wrangler prints into `.env` as `WORKER_URL`, with no trailing slash. Then deploy again so `MCP_RESOURCE` becomes `https://<your-worker-host>/mcp`.
+Copy the `*.workers.dev` URL Wrangler prints into `.env` as `WORKER_URL`, with no trailing slash. `WORKER_URL` must start with `https://`. Then deploy again so `MCP_RESOURCE` becomes `https://<your-worker-host>/mcp`.
 
 For local Worker runs, put `DEVICE_TOKEN`, `OWNER_PASSPHRASE`, and `SHORTCUTS_TOKEN` in `cloud/.dev.vars` as well.
 
@@ -101,6 +101,8 @@ Connectors need a signed-in Grok account in the car. Tesla lists software 2026.2
 
 Other MCP clients use the same `/mcp` URL and the same owner passphrase consent page.
 
+To see or revoke authorized MCP clients, open `https://<worker-host>/access` and enter the owner passphrase. Five failed passphrase attempts lock consent and the access page for 15 minutes.
+
 ## 5. Apple Shortcuts and Siri
 
 Shortcuts call the Worker over HTTPS. Siri runs those shortcuts by name. This does not need a native iOS app.
@@ -139,7 +141,11 @@ Then create **Pulse garage**:
 
 Ask Siri `Garage status` or `Pulse garage`. After a successful pulse, wait 60 seconds before pulsing again.
 
-## 6. Live relay
+## 6. Device flash
+
+The ESP32 firmware contains the Wi-Fi password and `DEVICE_TOKEN`. Anyone who can dump flash can read those values. After the live relay works, enable ESP32 flash encryption in Espressif release mode if the board is physically reachable. Flash encryption burns eFuses and is difficult to undo, so keep a serial backup plan and do it only on the installed board.
+
+## 7. Live relay
 
 After a successful dry-run:
 

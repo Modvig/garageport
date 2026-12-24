@@ -1,5 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  clearAuthFailures,
+  emptyAuthGuard,
+  isAuthLocked,
+  recordAuthFailure,
+  type AuthGuardState,
+} from "./auth-guard";
+import {
   acknowledge,
   emptyState,
   queuePulse,
@@ -45,5 +52,23 @@ export class GarageHub extends DurableObject<Env> {
     const state = acknowledge(await this.load(), Date.now(), input);
     await this.save(state);
     return snapshot(state, Date.now());
+  }
+
+  private async loadAuthGuard(): Promise<AuthGuardState> {
+    return (await this.ctx.storage.get<AuthGuardState>("authGuard")) ?? emptyAuthGuard();
+  }
+
+  async authLocked(now = Date.now()): Promise<boolean> {
+    return isAuthLocked(await this.loadAuthGuard(), now);
+  }
+
+  async recordAuthFailure(now = Date.now()): Promise<boolean> {
+    const next = recordAuthFailure(await this.loadAuthGuard(), now);
+    await this.ctx.storage.put("authGuard", next);
+    return isAuthLocked(next, now);
+  }
+
+  async clearAuthFailures(): Promise<void> {
+    await this.ctx.storage.put("authGuard", clearAuthFailures());
   }
 }

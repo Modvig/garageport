@@ -6,7 +6,20 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { timingSafeEqual } from "./crypto";
 import { handleDeviceRequest } from "./device";
-import { consentPage, errorPage, homePage } from "./pages";
+import { garageHub } from "./hub";
+import {
+  accessGrantsPage,
+  accessLoginPage,
+  consentPage,
+  errorPage,
+  homePage,
+} from "./pages";
+import { grantableScopes } from "./scopes";
+import {
+  clearOwnerSessionCookie,
+  createOwnerSessionCookie,
+  hasOwnerSession,
+} from "./session";
 import { handleShortcutsRequest } from "./shortcuts";
 
 type AuthEnv = Env & { OAUTH_PROVIDER: OAuthHelpers };
@@ -15,8 +28,52 @@ function html(body: string, status = 200, headers?: Headers): Response {
   const responseHeaders = new Headers(headers);
   responseHeaders.set("Content-Type", "text/html; charset=utf-8");
   responseHeaders.set("X-Frame-Options", "DENY");
-  responseHeaders.set("Content-Security-Policy", "frame-ancestors 'none'");
+  responseHeaders.set(
+    "Content-Security-Policy",
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  );
+  responseHeaders.set("Referrer-Policy", "no-referrer");
   return new Response(body, { status, headers: responseHeaders });
+}
+
+function redirect(location: string, headers?: Headers): Response {
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("Location", location);
+  return new Response(null, { status: 302, headers: responseHeaders });
+}
+
+async function passphraseMatches(env: AuthEnv, passphrase: string): Promise<boolean> {
+  return Boolean(env.OWNER_PASSPHRASE) && timingSafeEqual(passphrase, env.OWNER_PASSPHRASE);
+}
+
+async function rejectIfLocked(env: AuthEnv): Promise<Response | null> {
+  if (await garageHub(env).authLocked()) {
+    return html(
+      errorPage("Too many passphrase attempts. Wait 15 minutes and try again."),
+      429,
+    );
+  }
+  return null;
+}
+
+async function rejectBadPassphrase(env: AuthEnv, message: string): Promise<Response> {
+  const locked = await garageHub(env).recordAuthFailure();
+  if (locked) {
+    return html(
+      errorPage("Too many passphrase attempts. Wait 15 minutes and try again."),
+      429,
+    );
+  }
+  return html(errorPage(message), 401);
+}
+
+function redirectHost(redirectUri: string | undefined): string {
+  if (!redirectUri) return "unknown";
+  try {
+    return new URL(redirectUri).host || "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 
 async function startAuthorize(request: Request, env: AuthEnv): Promise<Response> {
@@ -44,7 +101,7 @@ async function startAuthorize(request: Request, env: AuthEnv): Promise<Response>
       clientDomain: details.clientDomain,
       redirectHost: details.redirectHost,
       redirectIsLoopback: details.redirectIsLoopback,
-      scopes: details.scope,
+      scopes: grantableScopes(details.scope),
       handle: consent.handle,
     }),
     200,
@@ -53,6 +110,9 @@ async function startAuthorize(request: Request, env: AuthEnv): Promise<Response>
 }
 
 async function finishAuthorize(request: Request, env: AuthEnv): Promise<Response> {
+  const locked = await rejectIfLocked(env);
+  if (locked) return locked;
+
   const form = await request.formData();
   const handle = String(form.get("handle") ?? "");
   const decision = String(form.get("decision") ?? "");
@@ -63,25 +123,79 @@ async function finishAuthorize(request: Request, env: AuthEnv): Promise<Response
     return new Response(null, { status: 302, headers: denied.headers });
   }
 
-  if (!env.OWNER_PASSPHRASE || !timingSafeEqual(passphrase, env.OWNER_PASSPHRASE)) {
-    return html(
-      errorPage("Owner passphrase did not match. Start the connector sign-in again."),
-      401,
+  if (!(await passphraseMatches(env, passphrase))) {
+    return rejectBadPassphrase(
+      env,
+      "Owner passphrase did not match. Start the connector sign-in again.",
     );
   }
 
-  const approved = await env.OAUTH_PROVIDER.approveConsent(request, handle, {
-    scope: ["mcp:read", "mcp:write"],
-  });
+  await garageHub(env).clearAuthFailures();
+
+  const approved = await env.OAUTH_PROVIDER.approveConsent(request, handle);
+  const granted = grantableScopes(approved.request.scope);
   const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
     request: approved.request,
     userId: "owner",
     metadata: { label: "GaragePort owner" },
-    scope: approved.request.scope,
-    props: { userId: "owner" },
+    scope: granted,
+    props: { userId: "owner", scope: granted },
   });
   approved.headers.set("Location", redirectTo);
   return new Response(null, { status: 302, headers: approved.headers });
+}
+
+async function listAccessGrants(env: AuthEnv) {
+  const listed = await env.OAUTH_PROVIDER.listUserGrants("owner", { limit: 50 });
+  return Promise.all(
+    listed.items.map(async (grant) => {
+      const client = await env.OAUTH_PROVIDER.lookupClient(grant.clientId);
+      return {
+        id: grant.id,
+        clientName: client?.clientName || grant.clientId,
+        redirectHost: redirectHost(grant.redirectUri),
+        scopes: grant.scope,
+        createdAt: grant.createdAt,
+      };
+    }),
+  );
+}
+
+async function showAccess(request: Request, env: AuthEnv): Promise<Response> {
+  if (!(await hasOwnerSession(request, env.OWNER_PASSPHRASE))) {
+    return html(accessLoginPage());
+  }
+  return html(accessGrantsPage(await listAccessGrants(env)));
+}
+
+async function loginAccess(request: Request, env: AuthEnv): Promise<Response> {
+  const locked = await rejectIfLocked(env);
+  if (locked) return locked;
+
+  const form = await request.formData();
+  const passphrase = String(form.get("passphrase") ?? "");
+  if (!(await passphraseMatches(env, passphrase))) {
+    const failed = await rejectBadPassphrase(env, "Owner passphrase did not match.");
+    if (failed.status === 429) return failed;
+    return html(accessLoginPage("Owner passphrase did not match."), 401);
+  }
+
+  await garageHub(env).clearAuthFailures();
+  const headers = new Headers();
+  headers.append("Set-Cookie", await createOwnerSessionCookie(env.OWNER_PASSPHRASE));
+  return redirect("/access", headers);
+}
+
+async function revokeAccess(request: Request, env: AuthEnv): Promise<Response> {
+  if (!(await hasOwnerSession(request, env.OWNER_PASSPHRASE))) {
+    return html(accessLoginPage("Sign in again to revoke an app."), 401);
+  }
+  const form = await request.formData();
+  const grantId = String(form.get("grantId") ?? "");
+  if (grantId) {
+    await env.OAUTH_PROVIDER.revokeGrant(grantId, "owner");
+  }
+  return redirect("/access");
 }
 
 export default {
@@ -108,6 +222,20 @@ export default {
         }
         throw error;
       }
+    }
+    if (url.pathname === "/access" && request.method === "GET") {
+      return showAccess(request, env);
+    }
+    if (url.pathname === "/access" && request.method === "POST") {
+      return loginAccess(request, env);
+    }
+    if (url.pathname === "/access/revoke" && request.method === "POST") {
+      return revokeAccess(request, env);
+    }
+    if (url.pathname === "/access/logout" && request.method === "POST") {
+      const headers = new Headers();
+      headers.append("Set-Cookie", clearOwnerSessionCookie());
+      return redirect("/access", headers);
     }
     return new Response("Not found", { status: 404 });
   },

@@ -26,6 +26,10 @@ if missing:
         "Missing firmware settings in ../.env: " + ", ".join(missing)
     )
 
+worker_url = dotenv["WORKER_URL"].rstrip("/")
+if not worker_url.startswith("https://"):
+    raise SystemExit("WORKER_URL must start with https://")
+
 
 def c_string(value: str) -> str:
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
@@ -36,7 +40,7 @@ flags = [
     f"-DWIFI_SSID={c_string(dotenv['WIFI_SSID'])}",
     f"-DWIFI_PASSWORD={c_string(dotenv['WIFI_PASSWORD'])}",
     f"-DDEVICE_TOKEN={c_string(dotenv['DEVICE_TOKEN'])}",
-    f"-DWORKER_URL={c_string(dotenv['WORKER_URL'].rstrip('/'))}",
+    f"-DWORKER_URL={c_string(worker_url)}",
     f"-DDRY_RUN={1 if dotenv.get('DRY_RUN', '1') != '0' else 0}",
     f"-DRELAY_PIN={int(dotenv.get('RELAY_PIN', '26'))}",
     f"-DRELAY_ACTIVE_LOW={1 if dotenv.get('RELAY_ACTIVE_LOW', '1') != '0' else 0}",

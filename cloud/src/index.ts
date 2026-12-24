@@ -18,7 +18,7 @@ export default new OAuthProvider({
   tokenEndpoint: "/token",
   clientRegistrationEndpoint: "/register",
   scopesSupported: ["mcp:read", "mcp:write", "offline_access"],
-  requiredScopes: ["mcp:read"],
+  requiredScopes: ["mcp:read", "mcp:write"],
   clientIdMetadataDocumentEnabled: true,
   resourceMetadata: { resource: env.MCP_RESOURCE },
 });

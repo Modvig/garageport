@@ -28,7 +28,7 @@ ESP32 side:
 - Relay VCC to ESP32 5 V or 3.3 V, matching the relay board
 - Relay GND to ESP32 GND
 - Relay IN to GPIO 26 by default
-- Keep a pulldown or use an active-low board so the contact stays open during boot and reset
+- Keep a pulldown or use an active-low board so the contact stays open during boot and reset. Firmware drives the safe level as early as it can, and the resistor or active-low board still has to cover the bootloader window.
 
 Opener side, with the opener unplugged:
 

@@ -15,6 +15,9 @@ const styles = `
   .deny { background: #333; color: #f4f1ea; }
   .warn { color: #e8b84a; }
   .muted { color: #b9b3a7; }
+  a { color: #e8b84a; }
+  ul.grants { padding-left: 1.1rem; }
+  ul.grants li { margin: 0.85rem 0; }
 `;
 
 function layout(title: string, body: string): string {
@@ -40,6 +43,7 @@ export function homePage(): string {
        <p>This Worker lets an authorized MCP client or Apple Shortcut pulse the garage opener. Knowing the URL is not enough: MCP clients must complete owner authorization, and Shortcuts must send the Shortcuts token.</p>
        <p class="muted">MCP endpoint: <code>/mcp</code></p>
        <p class="muted">Shortcuts endpoints: <code>GET /api/status</code>, <code>POST /api/pulse</code></p>
+       <p><a href="/access">Manage authorized apps</a></p>
      </div>`,
   );
 }
@@ -80,7 +84,12 @@ export function consentPage(input: {
      <div class="card">
        <p>${origin} Access will be sent to <strong>${escapeHtml(input.redirectHost)}</strong>.</p>
        ${loopback}
-       <p>This connector can ask the garage ESP32 to pulse the opener.</p>
+       <p class="warn">Continue only if you just started connecting GaragePort from your assistant. Check the redirect host before entering the owner passphrase.</p>
+       <p>${
+         input.scopes.includes("mcp:write")
+           ? "This connector can check garage status and ask the ESP32 to pulse the opener."
+           : "This connector can check garage status."
+       }</p>
        <ul>${scopes}</ul>
        ${error}
        <form method="post" action="/authorize">
@@ -90,6 +99,73 @@ export function consentPage(input: {
          <div class="actions">
            <button class="allow" type="submit" name="decision" value="approve">Allow</button>
            <button class="deny" type="submit" name="decision" value="deny">Deny</button>
+         </div>
+       </form>
+     </div>`,
+  );
+}
+
+export function accessLoginPage(error?: string): string {
+  const warning = error ? `<p class="warn">${escapeHtml(error)}</p>` : "";
+  return layout(
+    "GaragePort access",
+    `<h1>Authorized apps</h1>
+     <div class="card">
+       <p>Enter the owner passphrase to see MCP clients that can reach this garage, and to revoke one.</p>
+       ${warning}
+       <form method="post" action="/access">
+         <label for="passphrase">Owner passphrase</label>
+         <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required />
+         <div class="actions">
+           <button class="allow" type="submit">Continue</button>
+         </div>
+       </form>
+     </div>`,
+  );
+}
+
+export function accessGrantsPage(
+  grants: Array<{
+    id: string;
+    clientName: string;
+    redirectHost: string;
+    scopes: string[];
+    createdAt: number;
+  }>,
+): string {
+  const items =
+    grants.length === 0
+      ? `<p>No MCP clients are authorized.</p>`
+      : `<ul class="grants">${grants
+          .map((grant) => {
+            const createdMs =
+              grant.createdAt < 1_000_000_000_000
+                ? grant.createdAt * 1000
+                : grant.createdAt;
+            const created = new Date(createdMs).toISOString();
+            const scopes = grant.scopes.map((scope) => escapeHtml(scope)).join(", ");
+            return `<li>
+              <strong>${escapeHtml(grant.clientName)}</strong><br />
+              <span class="muted">Redirect host: ${escapeHtml(grant.redirectHost)} · ${escapeHtml(created)} · ${scopes}</span>
+              <form method="post" action="/access/revoke">
+                <input type="hidden" name="grantId" value="${escapeHtml(grant.id)}" />
+                <div class="actions">
+                  <button class="deny" type="submit">Revoke</button>
+                </div>
+              </form>
+            </li>`;
+          })
+          .join("")}</ul>`;
+
+  return layout(
+    "GaragePort access",
+    `<h1>Authorized apps</h1>
+     <div class="card">
+       <p>Revoking an app signs that connector out. It must complete owner authorization again before it can pulse the garage.</p>
+       ${items}
+       <form method="post" action="/access/logout">
+         <div class="actions">
+           <button class="deny" type="submit">Sign out</button>
          </div>
        </form>
      </div>`,
