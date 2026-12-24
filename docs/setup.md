@@ -11,6 +11,7 @@ Fill in:
 - `WIFI_SSID` / `WIFI_PASSWORD` for a 2.4 GHz Wi-Fi network
 - `DEVICE_TOKEN` as a long random string
 - `OWNER_PASSPHRASE` as a second long random string
+- `SHORTCUTS_TOKEN` as a third long random string
 - `DRY_RUN=1` until the live test
 
 Generate tokens with:
@@ -35,6 +36,7 @@ Set Worker secrets:
 ```bash
 npx wrangler secret put DEVICE_TOKEN
 npx wrangler secret put OWNER_PASSPHRASE
+npx wrangler secret put SHORTCUTS_TOKEN
 ```
 
 Deploy from the repo root:
@@ -44,6 +46,8 @@ npm run cloud:deploy
 ```
 
 Copy the `*.workers.dev` URL Wrangler prints into `.env` as `WORKER_URL`, with no trailing slash. Then deploy again so `MCP_RESOURCE` becomes `https://<your-worker-host>/mcp`.
+
+For local Worker runs, put `DEVICE_TOKEN`, `OWNER_PASSPHRASE`, and `SHORTCUTS_TOKEN` in `cloud/.dev.vars` as well.
 
 ## 3. Firmware
 
@@ -97,7 +101,45 @@ Connectors need a signed-in Grok account in the car. Tesla lists software 2026.2
 
 Other MCP clients use the same `/mcp` URL and the same owner passphrase consent page.
 
-## 5. Live relay
+## 5. Apple Shortcuts and Siri
+
+Shortcuts call the Worker over HTTPS. Siri runs those shortcuts by name. This does not need a native iOS app.
+
+Create `SHORTCUTS_TOKEN` as its own secret. Do not reuse `DEVICE_TOKEN` or `OWNER_PASSPHRASE`. Put the same value in `.env`, in `cloud/.dev.vars` for local Worker runs, and in the Worker with `npx wrangler secret put SHORTCUTS_TOKEN`. Then deploy again.
+
+The Shortcuts API expects:
+
+- `Authorization: Bearer <SHORTCUTS_TOKEN>`
+- `GET https://<worker-host>/api/status`
+- `POST https://<worker-host>/api/pulse`
+
+Each JSON reply includes a `spoken` string that Shortcuts can show or speak. A pulse is the same wall-button impulse as MCP: it may open, stop, or close the door. The reply never claims the door moved.
+
+On the iPhone:
+
+1. Open **Shortcuts** and create a shortcut named **Garage status**.
+2. Add **Get Contents of URL**.
+3. Set the URL to `https://<worker-host>/api/status`.
+4. Set Method to **GET**.
+5. Add header `Authorization` with value `Bearer <SHORTCUTS_TOKEN>`.
+6. Add **Get Dictionary Value**, key `spoken`.
+7. Add **Show Result** or **Speak Text** using that value.
+8. In the shortcut details, add the Siri phrase `Garage status`.
+
+Then create **Pulse garage**:
+
+1. Add **Ask for Confirmation** with the prompt `Pulse the garage opener?`
+2. Add **Get Contents of URL**.
+3. Set the URL to `https://<worker-host>/api/pulse`.
+4. Set Method to **POST**.
+5. Add header `Authorization` with value `Bearer <SHORTCUTS_TOKEN>`.
+6. Speak or show the `spoken` value from the JSON reply.
+7. In the shortcut details, add the Siri phrase `Pulse garage`.
+8. Leave **Allow Running When Locked** off, so a locked phone cannot pulse the opener.
+
+Ask Siri `Garage status` or `Pulse garage`. After a successful pulse, wait 60 seconds before pulsing again.
+
+## 6. Live relay
 
 After a successful dry-run:
 

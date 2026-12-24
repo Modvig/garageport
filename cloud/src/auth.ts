@@ -7,6 +7,7 @@ import {
 import { timingSafeEqual } from "./crypto";
 import { handleDeviceRequest } from "./device";
 import { consentPage, errorPage, homePage } from "./pages";
+import { handleShortcutsRequest } from "./shortcuts";
 
 type AuthEnv = Env & { OAUTH_PROVIDER: OAuthHelpers };
 
@@ -87,6 +88,9 @@ export default {
   async fetch(request: Request, env: AuthEnv): Promise<Response> {
     const deviceResponse = await handleDeviceRequest(request, env);
     if (deviceResponse) return deviceResponse;
+
+    const shortcutsResponse = await handleShortcutsRequest(request, env);
+    if (shortcutsResponse) return shortcutsResponse;
 
     const url = new URL(request.url);
     if (url.pathname === "/" && request.method === "GET") {

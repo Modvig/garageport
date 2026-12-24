@@ -2,14 +2,14 @@
 
 Voice and chat control for garage openers that accept a dry-contact impulse. Most residential units with a wall-button input work this way.
 
-An MCP client calls a public TypeScript MCP server on Cloudflare. The ESP32 stays on the home Wi-Fi, polls that server over HTTPS, and pulses a dry contact across the opener's impulse terminals. Any MCP-capable assistant can use the server, including Grok on Tesla when connectors are available in the car.
+An MCP client or an Apple Shortcut calls a public TypeScript Worker on Cloudflare. The ESP32 stays on the home Wi-Fi, polls that Worker over HTTPS, and pulses a dry contact across the opener's impulse terminals. Any MCP-capable assistant can use the server, including Grok on Tesla when connectors are available in the car. Siri can run the same pulse and status actions through Shortcuts.
 
 ## What you need
 
 - ESP32 DevKit
 - 3.3 V optocoupled relay, or a PC817 used as a dry contact
 - Cloudflare account
-- An MCP client such as Grok, Claude, or ChatGPT
+- An MCP client such as Grok, Claude, or ChatGPT, or an iPhone with Shortcuts
 - USB data cable
 
 ## Setup
@@ -38,7 +38,7 @@ pio device monitor -d firmware
 
 See [docs/setup.md](docs/setup.md).
 
-5. Follow [docs/setup.md](docs/setup.md) to deploy, add an MCP connector, and only then wire the opener.
+5. Follow [docs/setup.md](docs/setup.md) to deploy, add an MCP connector or Apple Shortcuts, and only then wire the opener.
 
 ## Safety
 

@@ -6,7 +6,7 @@
     "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
     "deploy": "node scripts/deploy.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/garage-state.test.ts",
+    "test": "node --experimental-strip-types --test src/*.test.ts",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {

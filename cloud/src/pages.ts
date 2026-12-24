@@ -37,8 +37,9 @@ export function homePage(): string {
     "GaragePort",
     `<h1>GaragePort</h1>
      <div class="card">
-       <p>This Worker lets an authorized MCP client pulse the garage opener. Knowing the URL is not enough: the client must complete owner authorization first.</p>
+       <p>This Worker lets an authorized MCP client or Apple Shortcut pulse the garage opener. Knowing the URL is not enough: MCP clients must complete owner authorization, and Shortcuts must send the Shortcuts token.</p>
        <p class="muted">MCP endpoint: <code>/mcp</code></p>
+       <p class="muted">Shortcuts endpoints: <code>GET /api/status</code>, <code>POST /api/pulse</code></p>
      </div>`,
   );
 }
