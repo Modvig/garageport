@@ -50,3 +50,7 @@ See [docs/setup.md](docs/setup.md).
 - First flashes stay in dry-run until a pulse has been proven end to end.
 
 See [docs/wiring.md](docs/wiring.md) for a dry-contact hookup. Confirm your opener's impulse terminals in its manual.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

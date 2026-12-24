@@ -1,6 +1,7 @@
 {
   "name": "garageport",
   "private": true,
+  "license": "MIT",
   "description": "MCP control for a garage opener via ESP32",
   "workspaces": [
     "cloud",

@@ -1,6 +1,7 @@
 {
   "name": "garageport-firmware",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "firmware:build": "pio run",
     "firmware:upload": "pio run -t upload",
